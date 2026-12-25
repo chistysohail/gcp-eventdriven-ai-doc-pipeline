@@ -214,19 +214,19 @@ Executed live via `python scripts/verify_pipeline_live.py` against `project-0577
 
 ## Live Side-by-Side Proof: Deterministic e-Gate vs. Multimodal AI
 
-From the `2026-12-25` live GCP run (`project-05778878-b8ca-4804-b1f`), routing structured telemetry through the Deterministic Pre-Filter instead of an LLM delivered a **`~6,680x` latency speedup** at **`$0.00` AI cost**, while reserving multimodal inference strictly for unstructured visual/PDF inspection artifacts:
+From the `2026-12-25T04:23:23Z` live GCP run (`project-05778878-b8ca-4804-b1f`), routing structured telemetry through the Deterministic Pre-Filter instead of an LLM delivered a **~10,630x latency speedup** at **$0.00 AI cost**, while reserving multimodal inference strictly for unstructured visual/PDF inspection artifacts:
 
 | Metric | `PUMP-042` (Deterministic e-Gate) | `PUMP-088` (Multimodal AI X-Ray) |
-|---|---|---|
+| :--- | :--- | :--- |
 | **Processing Path / Engine** | `deterministic_prefilter` | `gemini-3.5-flash-lite` |
-| **Latency** | **`0.238 ms`** (`~6,680x` faster) | `1,590.7 ms` |
-| **Tokens Consumed** | **`0`** | `1,297` |
-| **AI Cost (USD)** | **`$0.00`** | `$0.000126` |
+| **Latency** | **0.149 ms** (`~10,630x` faster) | 1,583.9 ms |
+| **Tokens Consumed** | **0** | 1,293 |
+| **AI Cost (USD)** | **$0.00** | $0.000124 |
 | **Confidence** | `1.0` | `0.95` |
 | **Extraction Behavior** | Exact sensor threshold evaluation | `metric_value=null` (refused to hallucinate unprinted numbers) |
 
-- **End-to-End Efficiency:** **4/4 live drills passed for `$0.000252` total** across structured JSON, thermal PNG, maintenance PDF, duplicate delivery, and corrupt-PDF DLQ quarantine.
-- **Zero Wasted Calls:** **`0` wasted Gemini calls** on duplicate Pub/Sub delivery (blocked by the atomic Firestore `(bucket, object, generation)` lock) and **`0` wasted Gemini calls** on the corrupt PDF poison pill (nacked 5x -> `scada-artifacts-dlq` -> `quarantine/`).
+* **End-to-End Efficiency:** **4/4 live drills passed for `$0.000250` total** across structured JSON, thermal PNG, maintenance PDF, duplicate delivery, and corrupt-PDF DLQ quarantine (independently reproduced in a follow-up manual run at `04:41:29Z` for `$0.000252`).
+* **Zero Wasted Calls:** **0 wasted Gemini calls** on duplicate Pub/Sub delivery (blocked by the atomic Firestore `(bucket, object, generation)` lock) and **0 wasted Gemini calls** on the corrupt PDF poison pill (nacked 5x → `scada-artifacts-dlq` → `quarantine/`).
 
 ---
 
