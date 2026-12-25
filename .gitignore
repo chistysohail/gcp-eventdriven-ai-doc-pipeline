@@ -35,3 +35,6 @@ crash.log
 .DS_Store
 .vscode/
 .idea/
+
+# Video factory rendered outputs
+video_factory/output/
