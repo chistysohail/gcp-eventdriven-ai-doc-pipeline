@@ -1,0 +1,32 @@
+=== Live GCP Resource Verification Snapshot (2026-12-25T04:26:08Z) ===
+--- GCS Objects ---
+      1038  2026-12-25T04:23:55Z  gs://project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/COMP-101/inspection-report.pdf
+       150  2026-12-25T04:23:27Z  gs://project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/PUMP-042/scada-telemetry.json
+       713  2026-12-25T04:23:53Z  gs://project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/PUMP-088/thermal-hotspot.png
+        39  2026-12-25T04:24:03Z  gs://project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/PUMP-404/corrupt-report.pdf
+      1562  2026-12-25T04:24:01Z  gs://project-05778878-b8ca-4804-b1f-scada-artifacts/processed/COMP-101/inspection-report.triage.json
+      1475  2026-12-25T04:23:27Z  gs://project-05778878-b8ca-4804-b1f-scada-artifacts/processed/PUMP-042/scada-telemetry.triage.json
+      1023  2026-12-25T04:23:54Z  gs://project-05778878-b8ca-4804-b1f-scada-artifacts/processed/PUMP-088/thermal-hotspot.triage.json
+        39  2026-12-25T04:24:26Z  gs://project-05778878-b8ca-4804-b1f-scada-artifacts/quarantine/PUMP-404/corrupt-report.pdf
+TOTAL: 8 objects, 6039 bytes (5.90kiB)
+--- Pub/Sub Worker Subscription Retry & Dead-Letter Policy ---
+deadLetterPolicy:
+  deadLetterTopic: projects/project-05778878-b8ca-4804-b1f/topics/scada-artifacts-dlq
+  maxDeliveryAttempts: 5
+name: projects/project-05778878-b8ca-4804-b1f/subscriptions/scada-artifacts-worker-sub
+retryPolicy:
+  maximumBackoff: 5s
+  minimumBackoff: 2s
+topic: projects/project-05778878-b8ca-4804-b1f/topics/scada-artifacts-ingest
+--- Pub/Sub DLQ Topic & Subscription ---
+name: projects/project-05778878-b8ca-4804-b1f/topics/scada-artifacts-dlq
+name: projects/project-05778878-b8ca-4804-b1f/subscriptions/scada-artifacts-dlq-sub
+topic: projects/project-05778878-b8ca-4804-b1f/topics/scada-artifacts-dlq
+--- Secret Manager Metadata (No Secret Values) ---
+NAME  STATE    CREATED              DESTROYED
+1     enabled  2026-12-25T03:55:18  -
+--- Firestore triage_jobs Summary ---
+live-drill-1-json: status=COMPLETED, asset=PUMP-042, path=deterministic_prefilter, severity=CRITICAL, loto=True, ot_write_policy=read_only, tokens=0, cost=0.0
+live-drill-2-pdf: status=COMPLETED, asset=COMP-101, path=multimodal_ai, severity=NORMAL, loto=False, ot_write_policy=read_only, tokens=869, cost=0.00012593
+live-drill-2-png: status=COMPLETED, asset=PUMP-088, path=multimodal_ai, severity=CRITICAL, loto=True, ot_write_policy=read_only, tokens=1293, cost=0.00012443
+live-drill-4-poison: status=QUARANTINED, asset=PUMP-404, path=None, severity=None, loto=None, ot_write_policy=read_only, tokens=None, cost=None

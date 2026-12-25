@@ -351,7 +351,7 @@ class PubSubEventPublisher:
 class FirestoreIdempotencyJobStore:
     """Production Firestore store using atomic transactions for (bucket, object_name, generation) locks."""
 
-    def __init__(self, project_id: str, lock_collection: str = "scada_idempotency", job_collection: str = "scada_jobs") -> None:
+    def __init__(self, project_id: str, lock_collection: str = "scada_idempotency", job_collection: str = "triage_jobs") -> None:
         from google.cloud import firestore
 
         self._client = firestore.Client(project=project_id)
@@ -433,6 +433,10 @@ class FirestoreIdempotencyJobStore:
                 "processing_path": report.processing_path,
                 "processed_uri": processed_uri,
                 "ot_write_policy": report.triage.ot_write_policy,
+                "severity": report.triage.severity,
+                "loto_required": report.triage.loto_required,
+                "confidence": report.triage.confidence,
+                "error_message": None,
                 "finops": report.finops.model_dump(),
                 "updated_at_utc": now,
             },

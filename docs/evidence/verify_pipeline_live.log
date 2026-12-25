@@ -1,0 +1,34 @@
+=== Event-Driven Multimodal AI Pipeline: LIVE 4-Drill GCP Verifier ===
+Timestamp (UTC): 20261225T042323Z
+GCP Project:     project-05778878-b8ca-4804-b1f
+GCS Bucket:      gs://project-05778878-b8ca-4804-b1f-scada-artifacts
+Gemini Model:    gemini-3.5-flash-lite
+Firestore Store: (default) [collections: triage_jobs, scada_idempotency]
+
+[OK] Secret Manager startup cache verified: secret=gemini-api-key, fetch_count=1 (key redacted)
+
+--- Drill 1 (e-Gate): Deterministic JSON Pre-Filter ---
+Uploaded gs://project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/PUMP-042/scada-telemetry.json (generation=1798172607270461)
+[PASS] Drill 1 (e-Gate): path=deterministic_prefilter, severity=CRITICAL, loto=True, gemini_calls=0, tokens=0, cost=$0.000000, latency=0.149ms, processed_uri=gs://project-05778878-b8ca-4804-b1f-scada-artifacts/processed/PUMP-042/scada-telemetry.triage.json, ordering_key=PUMP-042
+
+--- Drill 2 (Multimodal X-Ray): PNG + PDF -> gemini-3.5-flash-lite ---
+Uploaded gs://project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/PUMP-088/thermal-hotspot.png (generation=1798172633076786)
+Uploaded gs://project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/COMP-101/inspection-report.pdf (generation=1798172635646984)
+[PASS] Drill 2a (PNG X-Ray): model=gemini-3.5-flash-lite, severity=CRITICAL, loto=True, tokens=1293, cost=$0.000124, latency=1583.9ms, ordering_key=PUMP-088, processed_uri=gs://project-05778878-b8ca-4804-b1f-scada-artifacts/processed/PUMP-088/thermal-hotspot.triage.json
+[PASS] Drill 2b (PDF X-Ray): model=gemini-3.5-flash-lite, severity=NORMAL, loto=False, tokens=869, cost=$0.000126, latency=5745.7ms, ordering_key=COMP-101, processed_uri=gs://project-05778878-b8ca-4804-b1f-scada-artifacts/processed/COMP-101/inspection-report.triage.json, secret_fetches=1, otel_linked=True
+
+--- Drill 3 (Clipboard Idempotency): Duplicate Pub/Sub Delivery Skip ---
+Re-published duplicate OBJECT_FINALIZE to scada-artifacts-ingest (pub_msg_id=24077664498648493, object=incoming/PUMP-088/thermal-hotspot.png, generation=1798172633076786)
+[PASS] Drill 3 (Clipboard Idempotency): status=DUPLICATE_SKIPPED, additional_gemini_calls=0, tokens=0, cost=$0.000000
+
+--- Drill 4 (Side Chute): Corrupt PDF -> 5 Pub/Sub Attempts -> DLQ -> Quarantine ---
+Uploaded poison-pill gs://project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/PUMP-404/corrupt-report.pdf (generation=1798172643483118)
+StreamingPull worker will nack each attempt until GCP Pub/Sub forwards to scada-artifacts-dlq...
+  [worker StreamingPull attempt=1] object=incoming/PUMP-404/corrupt-report.pdf status=NACKED_POISON_PILL (nacked -> Pub/Sub backoff), reason=Corrupt PDF payload: missing %PDF- header or %%EOF trailer.
+  [worker StreamingPull attempt=2] object=incoming/PUMP-404/corrupt-report.pdf status=NACKED_POISON_PILL (nacked -> Pub/Sub backoff), reason=Corrupt PDF payload: missing %PDF- header or %%EOF trailer.
+  [worker StreamingPull attempt=3] object=incoming/PUMP-404/corrupt-report.pdf status=NACKED_POISON_PILL (nacked -> Pub/Sub backoff), reason=Corrupt PDF payload: missing %PDF- header or %%EOF trailer.
+  [worker StreamingPull attempt=4] object=incoming/PUMP-404/corrupt-report.pdf status=NACKED_POISON_PILL (nacked -> Pub/Sub backoff), reason=Corrupt PDF payload: missing %PDF- header or %%EOF trailer.
+  [worker StreamingPull attempt=5] object=incoming/PUMP-404/corrupt-report.pdf status=NACKED_POISON_PILL (nacked -> Pub/Sub backoff), reason=Corrupt PDF payload: missing %PDF- header or %%EOF trailer.
+[PASS] Drill 4 (Side Chute DLQ Quarantine): attempts=[1, 2, 3, 4, 5], dlq_source_delivery_count=5, quarantine_uri=gs://project-05778878-b8ca-4804-b1f-scada-artifacts/quarantine/PUMP-404/corrupt-report.pdf, firestore_triage_job_status=QUARANTINED, firestore_lock_status=QUARANTINED, gemini_calls_wasted=0
+
+ALL 4 LIVE GCP DRILLS PASSED (0 failures, total_tokens=2162, total_gemini_cost=$0.000250, secret_fetches=1).

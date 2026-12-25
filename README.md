@@ -105,6 +105,7 @@ Designed for portfolio verification and low-volume SCADA triage within Google Cl
 │   ├── IngestionApi.Tests/        # xUnit tests for V4 signing, MIME/size guards, traceparent
 │   └── python/                    # pytest suite (prefilter, schema, secret cache, idempotency, DLQ, FinOps)
 ├── scripts/
+│   ├── verify_pipeline_live.py    # Live 4-drill end-to-end verifier against real GCP & Gemini 3.5 Flash Lite
 │   ├── verify_pipeline_mock.py    # Offline 4-drill end-to-end verifier ($0.00 cloud cost)
 │   └── seed_secret.sh             # Out-of-band gcloud secrets versions add helper
 ├── docs/
@@ -194,12 +195,31 @@ terraform destroy -auto-approve
 
 ---
 
+## Verified Live GCP 4-Drill Results (`2026-12-25T04:23:23Z`)
+
+Executed live via `python scripts/verify_pipeline_live.py` against `project-05778878-b8ca-4804-b1f` (GCS `OBJECT_FINALIZE` notifications, Cloud Pub/Sub StreamingPull + Dead-Letter Topic, Secret Manager startup cache, Cloud Firestore `triage_jobs` + `scada_idempotency`, and **`gemini-3.5-flash-lite`**):
+
+| Drill | Artifact / Path | Processing Path | Severity / LOTO | Gemini Calls | Tokens | Cost (USD) | Latency | Verified Outcome |
+|---|---|---|---|---:|---:|---:|---:|---|
+| **1 (e-Gate)** | `incoming/PUMP-042/scada-telemetry.json` | `deterministic_prefilter` | `CRITICAL` / `True` | `0` | `0` | `$0.000000` | `0.149 ms` | `processed/PUMP-042/scada-telemetry.triage.json` + ordered event (`ordering_key=PUMP-042`) |
+| **2a (Multimodal X-Ray PNG)** | `incoming/PUMP-088/thermal-hotspot.png` | `multimodal_ai` (`gemini-3.5-flash-lite`) | `CRITICAL` / `True` | `1` | `1,293` | `$0.000124` | `1,583.9 ms` | `processed/PUMP-088/thermal-hotspot.triage.json` + ordered event (`ordering_key=PUMP-088`) |
+| **2b (Multimodal X-Ray PDF)** | `incoming/COMP-101/inspection-report.pdf` | `multimodal_ai` (`gemini-3.5-flash-lite`) | `NORMAL` / `False` | `1` | `869` | `$0.000126` | `5,745.7 ms` | `processed/COMP-101/inspection-report.triage.json` + ordered event (`ordering_key=COMP-101`) + OTel Span Link |
+| **3 (Clipboard Idempotency)** | Duplicate `OBJECT_FINALIZE` (`PUMP-088`, same generation) | `DUPLICATE_SKIPPED` | — | `0` | `0` | `$0.000000` | — | Atomic Firestore `(bucket, object, generation)` lock skipped duplicate |
+| **4 (Side Chute DLQ)** | `incoming/PUMP-404/corrupt-report.pdf` | `NACKED_POISON_PILL` (5 attempts) -> `QUARANTINED` | — | `0` | `0` | `$0.000000` | — | Forwarded to `scada-artifacts-dlq` (`delivery_count=5`) -> `quarantine/PUMP-404/corrupt-report.pdf` + Firestore `QUARANTINED` |
+| **Total** | **All 4 Live GCP Drills Passed (`0` failures)** | Secret Manager fetches: **`1`** (cached at startup) | `ot_write_policy="read_only"` | **`2`** | **`2,162`** | **`$0.000250`** | — | **19/19 `.NET 10` xUnit + 9/9 `pytest` passing** |
+
+---
+
 ## Verification Evidence
 
-All captured real test logs are stored in [`docs/evidence/`](docs/evidence/):
-- [`docs/evidence/dotnet_test.log`](docs/evidence/dotnet_test.log) — .NET 10 xUnit suite
-- [`docs/evidence/pytest.log`](docs/evidence/pytest.log) — Python 3.12 pytest suite
+All captured sanitized test and live GCP verification logs (zero secrets) are stored in [`docs/evidence/`](docs/evidence/):
+- [`docs/evidence/verify_pipeline_live.log`](docs/evidence/verify_pipeline_live.log) — Live 4-drill GCP + `gemini-3.5-flash-lite` verifier output
+- [`docs/evidence/live_gcp_verification.log`](docs/evidence/live_gcp_verification.log) — Live GCS bucket, Pub/Sub DLQ, Secret Manager hygiene, and Firestore `triage_jobs` state snapshot
+- [`docs/evidence/terraform_apply.log`](docs/evidence/terraform_apply.log) — Live Terraform apply output (`project-05778878-b8ca-4804-b1f`)
+- [`docs/evidence/secret_seeding_verification.log`](docs/evidence/secret_seeding_verification.log) — Out-of-band Secret Manager version + per-secret IAM + zero-secret `tfstate` check
+- [`docs/evidence/dotnet_test.log`](docs/evidence/dotnet_test.log) — `.NET 10` xUnit suite (`19/19` passed)
+- [`docs/evidence/pytest.log`](docs/evidence/pytest.log) — `Python 3.12` pytest suite (`9/9` passed)
 - [`docs/evidence/verify_pipeline_mock.log`](docs/evidence/verify_pipeline_mock.log) — Offline 4-drill verifier output
 - [`docs/evidence/api_curl_checks.log`](docs/evidence/api_curl_checks.log) — Live local `curl` checks against Service A
 - [`docs/evidence/terraform_validate_plan.log`](docs/evidence/terraform_validate_plan.log) — `terraform fmt`, `validate`, and `plan` output
-- [`docs/evidence/teardown.log`](docs/evidence/teardown.log) — Verification that zero billable GCP resources are running
+- [`docs/evidence/teardown.log`](docs/evidence/teardown.log) — Prior teardown verification log (live resources currently active for inspection until `terraform destroy`)

@@ -26,8 +26,8 @@ resource "google_pubsub_subscription" "worker_sub" {
   message_retention_duration = "604800s" # 7 days
 
   retry_policy {
-    minimum_backoff = "10s"
-    maximum_backoff = "300s"
+    minimum_backoff = "2s"
+    maximum_backoff = "5s"
   }
 
   dead_letter_policy {

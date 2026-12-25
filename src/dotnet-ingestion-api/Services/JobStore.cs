@@ -32,7 +32,7 @@ public sealed class InMemoryJobStore : IJobStore
 
 /// <summary>
 /// Lightweight Firestore REST API job store for GCP mode (zero extra SDK overhead).
-/// Collection: scada_jobs/{job_id}
+/// Collection: triage_jobs/{job_id}
 /// </summary>
 public sealed class FirestoreJobStore : IJobStore
 {
@@ -40,7 +40,7 @@ public sealed class FirestoreJobStore : IJobStore
     private readonly string _projectId;
     private readonly string _collection;
 
-    public FirestoreJobStore(HttpClient httpClient, IngestionOptions options, string collection = "scada_jobs")
+    public FirestoreJobStore(HttpClient httpClient, IngestionOptions options, string collection = "triage_jobs")
     {
         _httpClient = httpClient;
         _projectId = options.ProjectId;

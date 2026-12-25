@@ -96,7 +96,7 @@ class GeminiMultimodalClient:
                 ],
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    response_schema=TriageReport,
+                    response_json_schema=TriageReport.model_json_schema(),
                     temperature=0.0,
                 ),
             )
