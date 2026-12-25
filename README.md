@@ -210,6 +210,39 @@ Executed live via `python scripts/verify_pipeline_live.py` against `project-0577
 
 ---
 
+## Live Side-by-Side Proof: Deterministic e-Gate vs. Multimodal AI
+
+From the `2026-12-25` live GCP run (`project-05778878-b8ca-4804-b1f`), routing structured telemetry through the Deterministic Pre-Filter instead of an LLM delivered a **`~6,680x` latency speedup** at **`$0.00` AI cost**, while reserving multimodal inference strictly for unstructured visual/PDF inspection artifacts:
+
+| Metric | `PUMP-042` (Deterministic e-Gate) | `PUMP-088` (Multimodal AI X-Ray) |
+|---|---|---|
+| **Processing Path / Engine** | `deterministic_prefilter` | `gemini-3.5-flash-lite` |
+| **Latency** | **`0.238 ms`** (`~6,680x` faster) | `1,590.7 ms` |
+| **Tokens Consumed** | **`0`** | `1,297` |
+| **AI Cost (USD)** | **`$0.00`** | `$0.000126` |
+| **Confidence** | `1.0` | `0.95` |
+| **Extraction Behavior** | Exact sensor threshold evaluation | `metric_value=null` (refused to hallucinate unprinted numbers) |
+
+- **End-to-End Efficiency:** **4/4 live drills passed for `$0.000252` total** across structured JSON, thermal PNG, maintenance PDF, duplicate delivery, and corrupt-PDF DLQ quarantine.
+- **Zero Wasted Calls:** **`0` wasted Gemini calls** on duplicate Pub/Sub delivery (blocked by the atomic Firestore `(bucket, object, generation)` lock) and **`0` wasted Gemini calls** on the corrupt PDF poison pill (nacked 5x -> `scada-artifacts-dlq` -> `quarantine/`).
+
+---
+
+## Live GCP Engineering Lessons Learned
+
+1. **Pub/Sub Ordered Subscription StreamingPull Stall (`seek(time=now)` vs. Unary `pull()`):** Performing a startup unary `pull()` on an ordered Pub/Sub subscription (`enable_message_ordering=true`) leaves leased messages in-flight and can stall subsequent StreamingPull delivery for the same `ordering_key`. Replacing startup unary `pull()` drain logic with `seek(time=now)` cleanly fast-forwards the subscription cursor without stalling ordered StreamingPull delivery.
+2. **Transient HTTP 503 Recovery & Stale Firestore `error_message`:** When a Gemini call fails transiently with HTTP `503` (recording an `error_message` on the Firestore job document) and subsequently succeeds on Pub/Sub retry, the recovery write must explicitly clear the stale `error_message` field (`None` / delete) so `COMPLETED` triage records never carry misleading prior failure text.
+
+---
+
+## Teardown Verification
+
+All live lab GCP resources in `project-05778878-b8ca-4804-b1f` were torn down on `2026-12-25` via `terraform destroy -auto-approve -var="deploy_cloud_run=false" -var="manage_firestore_database=true"` (**33 Terraform resources destroyed**: GCS bucket + notification, 3 Pub/Sub topics, 3 Pub/Sub subscriptions, Secret Manager secret, 2 service accounts, IAM bindings, and project API registrations), plus removal of the lab `(default)` Firestore database (`gcloud firestore databases delete`, as Terraform's `google_firestore_database` defaults to `deletion_policy = "ABANDON"`).
+
+Post-teardown `gcloud` verification confirms **`0` remaining billable pipeline resources** across Cloud Run, GCS (`gs://project-05778878-b8ca-4804-b1f-scada-artifacts` returns `404`), Pub/Sub, Secret Manager, Firestore, pipeline service accounts, and Cloud SQL (**`$0.00` idle spend**). Full command outputs are captured in [`docs/evidence/teardown.log`](docs/evidence/teardown.log).
+
+---
+
 ## Verification Evidence
 
 All captured sanitized test and live GCP verification logs (zero secrets) are stored in [`docs/evidence/`](docs/evidence/):
@@ -222,4 +255,4 @@ All captured sanitized test and live GCP verification logs (zero secrets) are st
 - [`docs/evidence/verify_pipeline_mock.log`](docs/evidence/verify_pipeline_mock.log) — Offline 4-drill verifier output
 - [`docs/evidence/api_curl_checks.log`](docs/evidence/api_curl_checks.log) — Live local `curl` checks against Service A
 - [`docs/evidence/terraform_validate_plan.log`](docs/evidence/terraform_validate_plan.log) — `terraform fmt`, `validate`, and `plan` output
-- [`docs/evidence/teardown.log`](docs/evidence/teardown.log) — Prior teardown verification log (live resources currently active for inspection until `terraform destroy`)
+- [`docs/evidence/teardown.log`](docs/evidence/teardown.log) — Live `terraform destroy` (`33` resources) and post-teardown `gcloud` zero-resource verification (`$0.00` idle spend)

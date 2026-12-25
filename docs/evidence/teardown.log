@@ -1,20 +1,67 @@
-=== GCP Cost-Safety & Teardown Verification ===
-Timestamp (UTC): 2026-12-25T03:35:14Z
-GCP Project: project-05778878-b8ca-4804-b1f
+=== GCP Live Lab Teardown & Zero-Resource Verification ===
+Timestamp (UTC): 2026-12-25T04:51:12Z
+GCP Project:     project-05778878-b8ca-4804-b1f
 
-Note: All pipeline verifications ran offline in mock mode (0 cloud spend).
-Terraform was validated and planned only (no resources applied; deploy_cloud_run=false, manage_firestore_database=false).
+=== 1. Terraform Destroy Summary ===
+Command: terraform destroy -auto-approve -var="deploy_cloud_run=false" -var="manage_firestore_database=true" (in infra/terraform/)
+google_firestore_database.default[0]: Destruction complete after 0s
+google_pubsub_topic_iam_member.pubsub_sa_dlq_publisher: Destruction complete after 3s
+google_pubsub_topic_iam_member.worker_triage_publisher: Destruction complete after 4s
+google_secret_manager_secret_iam_member.worker_gemini_secret_accessor: Destruction complete after 4s
+google_pubsub_subscription_iam_member.pubsub_sa_source_subscriber: Destruction complete after 4s
+google_service_account_iam_member.dotnet_self_token_creator: Destruction complete after 4s
+google_storage_bucket_iam_member.dotnet_bucket_object_creator: Destruction complete after 4s
+google_storage_notification.incoming_finalize: Destruction complete after 1s
+google_pubsub_subscription.triage_completed_sub: Destruction complete after 0s
+google_pubsub_topic.triage_completed: Destruction complete after 0s
+google_secret_manager_secret.gemini_api_key: Destruction complete after 0s
+google_pubsub_subscription_iam_member.worker_dlq_subscriber: Destruction complete after 3s
+google_pubsub_subscription_iam_member.worker_ingest_subscriber: Destruction complete after 7s
+google_pubsub_topic_iam_member.gcs_service_agent_publisher: Destruction complete after 3s
+google_storage_bucket_iam_member.worker_bucket_object_admin: Destruction complete after 7s
+google_pubsub_subscription.dlq_sub: Destruction complete after 0s
+google_pubsub_subscription.worker_sub: Destruction complete after 0s
+google_pubsub_topic.artifacts_dlq: Destruction complete after 1s
+google_pubsub_topic.artifacts_ingest: Destruction complete after 1s
+google_project_iam_member.worker_firestore_user: Destruction complete after 11s
+google_project_iam_member.dotnet_firestore_user: Destruction complete after 11s
+google_storage_bucket.scada_artifacts: Destruction complete after 4s
+google_project_service.enabled["pubsub.googleapis.com"]: Destruction complete after 0s
+google_project_service.enabled["iamcredentials.googleapis.com"]: Destruction complete after 0s
+google_project_service.enabled["cloudtrace.googleapis.com"]: Destruction complete after 0s
+google_project_service.enabled["secretmanager.googleapis.com"]: Destruction complete after 0s
+google_project_service.enabled["run.googleapis.com"]: Destruction complete after 0s
+google_project_service.enabled["firestore.googleapis.com"]: Destruction complete after 0s
+google_project_service.enabled["storage.googleapis.com"]: Destruction complete after 0s
+google_project_iam_member.dotnet_trace_agent: Destruction complete after 7s
+google_project_iam_member.worker_trace_agent: Destruction complete after 7s
+google_service_account.dotnet_ingestion: Destruction complete after 0s
+google_service_account.python_ai_worker: Destruction complete after 0s
+Destroy complete! Resources: 33 destroyed.
 
-=== Verify no Cloud Run service for this pipeline exists ===
-WARNING: The following filter keys were not present in any resource : metadata.name
+=== 2. Firestore Default Database Cleanup ===
+Note: Terraform google_firestore_database defaults to deletion_policy=ABANDON; deleted lab database via:
+  gcloud firestore databases delete --database="(default)" --project="project-05778878-b8ca-4804-b1f" --quiet
+  deleteTime: 2026-12-25T04:51:01.885422Z
+
+=== 3. gcloud Post-Teardown Verification ===
+--- Cloud Run Services ---
 Listed 0 items.
-
-=== Verify no GCS bucket for this pipeline exists ===
+--- Pipeline GCS Bucket (gs://project-05778878-b8ca-4804-b1f-scada-artifacts) ---
 ERROR: (gcloud.storage.buckets.describe) gs://project-05778878-b8ca-4804-b1f-scada-artifacts not found: 404.
-Confirmed: bucket does not exist (zero storage cost).
+--- Pub/Sub Topics ---
+Listed 0 items.
+--- Pub/Sub Subscriptions ---
+Listed 0 items.
+--- Secret Manager Secrets ---
+Listed 0 items.
+--- Firestore Databases ---
+Listed 0 items.
+--- Pipeline Service Accounts (sa-dotnet-ingestion, sa-python-ai-worker) ---
+Listed 0 items.
+--- Cloud SQL Instances ---
+Listed 0 items.
+--- Terraform State Check ---
+(0 resources remaining in Terraform state)
 
-=== Verify no terraform.tfstate exists ===
-ls: cannot access 'infra/terraform/terraform.tfstate': No such file or directory
-Confirmed: no local tfstate / no applied GCP resources.
-
-STATUS: CONFIRMED ZERO BILLABLE GCP RESOURCES PROVISIONED OR REMAINING.
+STATUS: CONFIRMED ZERO BILLABLE PIPELINE GCP RESOURCES REMAINING ($0.00 IDLE SPEND).
