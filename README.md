@@ -1,3 +1,5 @@
+<img width="1344" height="756" alt="gcp project 9" src="https://github.com/user-attachments/assets/02acb307-1148-4e08-a89f-1eaefbebce8e" />
+
 # GCP Event-Driven Multimodal AI Document & Telemetry Pipeline
 
 An event-driven industrial SCADA artifact triage pipeline on Google Cloud implementing the **"Deterministic Sandwich"** architecture:
