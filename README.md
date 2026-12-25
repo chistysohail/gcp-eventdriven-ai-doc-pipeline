@@ -3,7 +3,23 @@
 An event-driven industrial SCADA artifact triage pipeline on Google Cloud implementing the **"Deterministic Sandwich"** architecture:
 
 - **Service A (`.NET 10` Minimal API)** issues keyless 5-minute GCS V4 Signed PUT URLs via IAM `signBlob` (`incoming/{asset_id}/{filename}`), enforces MIME & size guardrails at the edge, stamps `x-goog-meta-traceparent` for async W3C trace linking, and has **ZERO Secret Manager access**.
-- **Service B (`Python 3.12` Async Worker)** pulls `OBJECT_FINALIZE` notifications from Pub/Sub, caches `gemini-api-key` once at startup from Secret Manager, deduplicates via an atomic Firestore lock keyed on `(bucket, object_name, generation)`, bypasses Gemini completely for structured JSON telemetry (**$0.00, <5ms**), routes visual/PDF artifacts to **Gemini 3.5 Flash Lite** with strict Pydantic JSON Schema validation (`ot_write_policy="read_only"`), meters FinOps token cost, publishes ordered summaries (`ordering_key=asset_id`), and quarantines poison pills via Dead-Letter Queue (`max_delivery_attempts=5`).
+- **Service B (`Python 3.12` Async Worker)** pulls `OBJECT_FINALIZE` notifications from Pub/Sub, caches `gemini-api-key` once at startup from Secret Manager, deduplicates via an atomic Firestore lock keyed on `(bucket, object_name, generation)`, bypasses Gemini completely for structured JSON telemetry (**$0.00, <5ms**), routes visual/PDF artifacts to **Gemini 3.5 Flash Lite (`gemini-3.5-flash-lite`)** with strict Pydantic JSON Schema validation (`ot_write_policy="read_only"`), meters FinOps token cost, publishes ordered summaries (`ordering_key=asset_id`), and quarantines poison pills via Dead-Letter Topic (`scada-artifacts-dlq`, `max_delivery_attempts=5`).
+
+---
+
+## Plain-English Mental Model: The "December 2026 Holiday Storm Airport Fast-Track"
+
+Imagine a packed airport during a **December 2026 holiday storm**. Thousands of travelers (SCADA sensor telemetry, thermal photos, and maintenance PDFs) arrive at once. Running every single person through a slow manual X-ray would melt down the terminal and blow the budget. Instead, the airport runs a **Fast-Track Deterministic Sandwich**:
+
+| Airport Fast-Track Role | GCP / Pipeline Component | What It Does |
+|---|---|---|
+| **Check-In Desk + 5-Minute Bag-Drop Pass** | **`.NET 10` Minimal API** (`sa-dotnet-ingestion`) | Verifies your ticket (MIME type & file size) and hands you a 5-minute **V4 Signed PUT URL** stamped with a **W3C `traceparent` barcode** so you drop your bag straight into the bay without clogging the desk—and without the clerk ever knowing any scanner PINs. |
+| **Luggage Bays (`incoming/`, `processed/`, `quarantine/`) + 7-Day Auto-Cleanup** | **Cloud Storage (GCS)** | Holds raw drops in `incoming/`, cleared triage forms in `processed/`, and damaged bags in `quarantine/`. A 7-day lifecycle rule automatically sweeps old luggage so storage never piles up. |
+| **Baggage Conveyor Belt + Damaged-Bag Side Chute** | **Cloud Pub/Sub + Exponential Backoff + Dead-Letter Topic (`scada-artifacts-dlq`)** | Moves each newly dropped bag from `incoming/` to the inspection team. If a scanner briefly hiccups (HTTP 429/503), the belt backs off and retries; if a bag is permanently jammed after 5 tries, it drops down the side chute (`scada-artifacts-dlq`) to `quarantine/`. |
+| **Master Inspection Clipboard** | **Cloud Firestore** | Atomic idempotency lock keyed on **`(bucket, object, generation)`**. Before scanning any bag, inspectors check the clipboard—if that exact bag generation was already cleared, it is skipped immediately for `$0.00` (preventing duplicate scans). |
+| **Automated e-Gate / NEXUS Lane** | **Classic Deterministic Pre-Filter** | Clean digital **JSON telemetry** passports tap through the e-Gate in **`<5ms` for `$0.00`** using pure threshold rules—never touching the AI scanner. |
+| **Biometric Scanner PIN Safe** | **Secret Manager (`gemini-api-key`)** | Locked safe holding `gemini-api-key`, accessible **ONLY** to the Python worker service account (`sa-python-ai-worker`), read **once at startup** and cached in memory. |
+| **Multimodal Customs X-Ray** | **Python 3.12 Worker + Gemini (`gemini-3.5-flash-lite`)** | Only messy inspection photos (PNG/JPEG) and maintenance PDFs go through the X-Ray, which converts unstructured visuals into a strict **Pydantic JSON customs form** (`ot_write_policy="read_only"`). |
 
 ---
 
@@ -11,38 +27,69 @@ An event-driven industrial SCADA artifact triage pipeline on Google Cloud implem
 
 ```mermaid
 flowchart LR
-    Client["SCADA Edge / Inspector"] -->|1. POST /api/v1/uploads/sign| API["Service A: .NET 10 Minimal API\n(sa-dotnet-ingestion | ZERO Secret Access)"]
+    Client["SCADA Edge / Inspector"] -->|1. POST /api/v1/uploads/sign| API["Service A: .NET 10 Minimal API\n(Check-In Desk | ZERO Secret Access)"]
     API -->|2. IAM signBlob 5m V4 URL\n+ x-goog-meta-traceparent| Client
-    API -.->|GET /api/v1/jobs/{job_id}| FS[("Firestore\nIdempotency Locks & Job Status")]
+    API -.->|GET /api/v1/jobs/{job_id}| FS[("Cloud Firestore\nMaster Inspection Clipboard\nIdempotency Lock & Job Status")]
 
-    Client -->|3. Direct PUT bytes| GCS_IN[("GCS Bucket\nincoming/{asset_id}/{file}")]
+    Client -->|3. Direct PUT bytes| GCS_IN[("Cloud Storage\nincoming/{asset_id}/{file}\n7-day lifecycle TTL")]
     GCS_IN -->|4. OBJECT_FINALIZE| ING_TOPIC[["Pub/Sub Topic\nscada-artifacts-ingest"]]
     ING_TOPIC --> WORKER_SUB[["Pull Sub\nscada-artifacts-worker-sub\n(backoff + DLQ max=5)"]]
     WORKER_SUB --> WORKER["Service B: Python 3.12 Async Worker\n(sa-python-ai-worker)"]
 
-    SM[("Secret Manager\ngemini-api-key\n(loaded ONCE at startup)")] -->|per-secret accessor| WORKER
+    SM[("Secret Manager\ngemini-api-key\n(PIN Safe | cached at startup)")] -->|per-secret accessor| WORKER
     WORKER <-->|Atomic lock:\nbucket+object+generation| FS
 
     subgraph Sandwich["Deterministic Sandwich Router"]
         direction TB
         ROUTE{"MIME Type?"}
-        DET["Classic Deterministic Pre-Filter\n(bearing_temp_c, vibration_mm_s,\nsuction_pressure_bar)\n0 tokens | $0.00 | <5ms"]
-        AI["Multimodal Gemini 3.5 Flash Lite\nStrict Pydantic TriageReport Schema\not_write_policy=read_only\nFinOps Metering + OTel Span Link"]
+        DET["Automated e-Gate / NEXUS Lane\nClassic Deterministic Pre-Filter\n0 tokens | $0.00 | <5ms"]
+        AI["Multimodal Customs X-Ray\nGemini 3.5 Flash Lite (gemini-3.5-flash-lite)\nStrict Pydantic TriageReport Schema\not_write_policy=read_only + OTel Link"]
         ROUTE -->|application/json| DET
         ROUTE -->|image/png, image/jpeg, application/pdf| AI
     end
 
     WORKER --> ROUTE
-    DET --> GCS_OUT[("GCS Bucket\nprocessed/{asset_id}/*.triage.json")]
+    DET --> GCS_OUT[("Cloud Storage\nprocessed/{asset_id}/*.triage.json")]
     AI --> GCS_OUT
     DET --> OUT_TOPIC[["Pub/Sub Topic\nscada-triage-completed\n(ordering_key=asset_id)"]]
     AI --> OUT_TOPIC
 
     WORKER_SUB -.->|Poison pill after 5 attempts| DLQ_TOPIC[["Dead-Letter Topic\nscada-artifacts-dlq"]]
     DLQ_TOPIC --> DLQ_HANDLER["DLQ Quarantine Handler"]
-    DLQ_HANDLER -->|Copy bad artifact| GCS_Q[("GCS Bucket\nquarantine/{asset_id}/{file}")]
+    DLQ_HANDLER -->|Copy bad artifact| GCS_Q[("Cloud Storage\nquarantine/{asset_id}/{file}")]
     DLQ_HANDLER -->|status=QUARANTINED| FS
 ```
+
+---
+
+## Azure-to-GCP Architecture Mapping
+
+For engineers coming from Azure enterprise architectures, every component in this pipeline maps cleanly 1-to-1 to managed GCP equivalents:
+
+| Azure Service | GCP Equivalent Used Here | Role in This Pipeline |
+|---|---|---|
+| **Azure Blob Storage** (+ SAS URLs & Lifecycle Mgmt) | **Cloud Storage (GCS)** (+ V4 Signed PUT URLs & 7-day TTL) | Direct-to-bucket uploads (`incoming/`), structured outputs (`processed/`), poison-pill isolation (`quarantine/`), and automatic 7-day expiry. |
+| **Azure Service Bus + DLQ** | **Cloud Pub/Sub + Dead-Letter Topic (`scada-artifacts-dlq`)** | Decoupled event delivery from GCS `OBJECT_FINALIZE`, exponential backoff retries, ordered downstream delivery (`ordering_key=asset_id`), and 5-attempt DLQ routing. |
+| **Azure Key Vault Secrets** | **Secret Manager** (`gemini-api-key`) | Stores the Gemini API key out-of-band (never in Terraform state), granted exclusively to `sa-python-ai-worker` via per-secret IAM and cached once at startup. |
+| **Azure Table Storage / Cosmos DB** | **Cloud Firestore** (Native Mode) | Low-latency atomic idempotency lock keyed on `(bucket, object, generation)` and job status tracking for `GET /api/v1/jobs/{job_id}`. |
+| **Azure Container Apps / App Service** | **Cloud Run** (`max_instance_count = 2`) | Scale-to-zero serverless hosting for Service A (`.NET 10`) and Service B (`Python 3.12`) with strict concurrency/cost caps. |
+| **Azure Managed Identity** | **GCP Service Accounts + IAM `signBlob`** | Keyless workload identity—Service A signs GCS V4 URLs via IAM `signBlob` with zero static JSON keys on disk. |
+
+---
+
+## `$0.00` Always Free Cost Table
+
+Designed for portfolio verification and low-volume SCADA triage within Google Cloud's Always Free tier (and completely `$0.00` offline via `verify_pipeline_mock.py`):
+
+| GCP Service | Always Free / Free-Tier Quota | Pipeline Guardrail / Usage | Est. Monthly Cost |
+|---|---|---|---|
+| **Cloud Run** (Service A & B) | 2M requests, 360k vCPU-sec, 180k GiB-sec / month | `min_instance_count = 0`, `max_instance_count = 2`, scale-to-zero | **`$0.00`** |
+| **Cloud Storage (GCS)** | 5 GB-months Standard (`us-central1`), 5k Class A / 50k Class B ops | 7-day lifecycle auto-delete rule (`object_ttl_days = 7`) | **`$0.00`** |
+| **Cloud Pub/Sub** | 10 GB message volume / month | Tiny JSON event metadata + DLQ routing (`scada-artifacts-dlq`) | **`$0.00`** |
+| **Cloud Firestore** | 1 GiB storage, 50k reads, 20k writes, 20k deletes / day | Compact idempotency lock docs keyed on `(bucket, object, generation)` | **`$0.00`** |
+| **Secret Manager** | 6 active secret versions, 10k access operations / month | 1 secret (`gemini-api-key`), fetched **once** at worker startup (cached in memory) | **`$0.00`** |
+| **Gemini (`gemini-3.5-flash-lite`)** | Free tier / offline mock mode + Deterministic Pre-Filter | Clean JSON telemetry bypasses AI (`0` tokens, `$0.00`); duplicate deliveries skipped via Firestore lock (`$0.00`) | **`$0.00`** |
+| **Total (Portfolio / Offline Drill Mode)** | — | **All billable IaC torn down after live verification** | **`$0.00 / mo`** |
 
 ---
 
@@ -63,14 +110,14 @@ flowchart LR
 ├── docs/
 │   ├── INTERVIEW_NOTES.md         # Trade-offs, IAM/Secret Manager security, failure handling
 │   └── evidence/                  # Captured test, curl, verifier, and Terraform validation/plan logs
-└── .github/workflows/ci.yml       # Automated CI (.NET 10 + Python 3.12 + Terraform validate)
+└── .github/workflows/ci.yml       # Automated CI (.NET 10 + Python 3.12 + 4-drill verifier + Terraform validate)
 ```
 
 ---
 
-## Local Setup & Offline Verification ($0.00 Cost)
+## Local Setup & Offline Verification (`$0.00` Cost)
 
-### 1. Run Service A (.NET 10 Minimal API) & xUnit Tests
+### 1. Run Service A (`.NET 10` Minimal API) & xUnit Tests
 
 ```bash
 dotnet test tests/IngestionApi.Tests/IngestionApi.Tests.csproj --verbosity normal
@@ -94,7 +141,7 @@ curl -s -X POST http://127.0.0.1:5080/api/v1/uploads/sign \
   -d '{"asset_id":"PUMP-042","filename":"thermal.png","content_type":"image/png","size_bytes":4096}' | jq .
 ```
 
-### 2. Run Service B (Python 3.12 Async Worker) `pytest` Suite
+### 2. Run Service B (`Python 3.12` Async Worker) `pytest` Suite
 
 ```bash
 source ~/venv/bin/activate
@@ -102,6 +149,12 @@ pytest tests/python/ -v
 ```
 
 ### 3. Run Offline 4-Drill Verifier
+
+Exercises all 4 architectural drills offline (`$0.00`):
+1. **Deterministic JSON Pre-Filter bypass** (`0` tokens, `$0.00`, `<5ms`)
+2. **Multimodal photo/PDF extraction** (`gemini-3.5-flash-lite` + strict Pydantic + OTel Span Link)
+3. **Duplicate delivery skip** (Firestore `(bucket, object, generation)` lock -> `0` extra Gemini calls)
+4. **Transient 429 backoff + Corrupt PDF poison-pill -> DLQ (`scada-artifacts-dlq`) -> `quarantine/`**
 
 ```bash
 source ~/venv/bin/activate
@@ -116,14 +169,16 @@ All IaC defaults are cost-safe (`deploy_cloud_run = false`, `manage_firestore_da
 
 ```bash
 cd infra/terraform
-terraform init
+terraform init -backend=false
 terraform validate
-terraform plan
 ```
 
-To provision infrastructure and seed the Gemini API key **out-of-band** (never in `tfstate`):
+To plan/apply against GCP (`project-05778878-b8ca-4804-b1f`) and seed the Gemini API key **out-of-band** (never in `tfstate`):
 
 ```bash
+cd infra/terraform
+terraform init
+terraform plan
 terraform apply
 GEMINI_API_KEY="<your-key>" ../../scripts/seed_secret.sh
 ```

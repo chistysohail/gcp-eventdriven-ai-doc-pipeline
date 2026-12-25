@@ -1,7 +1,7 @@
 === Event-Driven Multimodal AI Pipeline: Offline 4-Drill Verifier ===
 Secret startup cache verified: secret=gemini-api-key, fetch_count=1
 
-[PASS] Drill 1 (Deterministic JSON Pre-Filter): path=deterministic_prefilter, severity=CRITICAL, loto=True, gemini_calls=0, tokens=0, cost=$0.00, latency=0.118ms
+[PASS] Drill 1 (Deterministic JSON Pre-Filter): path=deterministic_prefilter, severity=CRITICAL, loto=True, gemini_calls=0, tokens=0, cost=$0.00, latency=0.100ms
 [PASS] Drill 2 (Multimodal AI + OTel Trace Link): png_tokens=1425 ($0.000149), pdf_tokens=2090 ($0.000211), secret_fetches=1, otel_linked=True, ot_write_policy=read_only
 [PASS] Drill 3 (Firestore Idempotency Duplicate Skip): status=DUPLICATE_SKIPPED, additional_gemini_calls=0, cost=$0.00
 [PASS] Drill 4 (Transient Backoff + Poison-Pill DLQ Quarantine): transient_429=NACK->RECOVERED, poison_pill=5_ATTEMPTS->DLQ->gs://project-05778878-b8ca-4804-b1f-scada-artifacts/quarantine/PUMP-404/corrupt-report.pdf, firestore_status=QUARANTINED

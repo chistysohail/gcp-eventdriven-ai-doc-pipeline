@@ -3,6 +3,7 @@ platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/db/venv/bin
 cachedir: .pytest_cache
 rootdir: /home/db/projects/gcp-eventdriven-ai-doc-pipeline
 configfile: pyproject.toml
+testpaths: tests/python
 plugins: langsmith-0.16.9, anyio-4.16.0
 collecting ... collected 9 items
 
