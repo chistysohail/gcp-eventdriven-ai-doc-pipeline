@@ -29,37 +29,37 @@ Imagine a packed airport during a **December 2026 holiday storm**. Thousands of 
 
 ```mermaid
 flowchart LR
-    Client["SCADA Edge / Inspector"] -->|1. POST /api/v1/uploads/sign| API["Service A: .NET 10 Minimal API\n(Check-In Desk | ZERO Secret Access)"]
-    API -->|2. IAM signBlob 5m V4 URL\n+ x-goog-meta-traceparent| Client
-    API -.->|GET /api/v1/jobs/{job_id}| FS[("Cloud Firestore\nMaster Inspection Clipboard\nIdempotency Lock & Job Status")]
+    Client["SCADA Edge / Inspector"] -->|"1. POST /api/v1/uploads/sign"| API["Service A: .NET 10 Minimal API<br/>(Check-In Desk • ZERO Secret Access)"]
+    API -->|"2. IAM signBlob 5m V4 URL<br/>+ x-goog-meta-traceparent"| Client
+    API -.->|"GET /api/v1/jobs/{job_id}"| FS[("Cloud Firestore<br/>Master Inspection Clipboard<br/>Idempotency Lock & Job Status")]
 
-    Client -->|3. Direct PUT bytes| GCS_IN[("Cloud Storage\nincoming/{asset_id}/{file}\n7-day lifecycle TTL")]
-    GCS_IN -->|4. OBJECT_FINALIZE| ING_TOPIC[["Pub/Sub Topic\nscada-artifacts-ingest"]]
-    ING_TOPIC --> WORKER_SUB[["Pull Sub\nscada-artifacts-worker-sub\n(backoff + DLQ max=5)"]]
-    WORKER_SUB --> WORKER["Service B: Python 3.12 Async Worker\n(sa-python-ai-worker)"]
+    Client -->|"3. Direct PUT bytes"| GCS_IN[("Cloud Storage<br/>incoming/{asset_id}/{file}<br/>7-day lifecycle TTL")]
+    GCS_IN -->|"4. OBJECT_FINALIZE"| ING_TOPIC[["Pub/Sub Topic<br/>scada-artifacts-ingest"]]
+    ING_TOPIC --> WORKER_SUB[["Pull Sub<br/>scada-artifacts-worker-sub<br/>(backoff + DLQ max=5)"]]
+    WORKER_SUB --> WORKER["Service B: Python 3.12 Async Worker<br/>(sa-python-ai-worker)"]
 
-    SM[("Secret Manager\ngemini-api-key\n(PIN Safe | cached at startup)")] -->|per-secret accessor| WORKER
-    WORKER <-->|Atomic lock:\nbucket+object+generation| FS
+    SM[("Secret Manager<br/>gemini-api-key<br/>(PIN Safe • cached at startup)")] -->|"per-secret accessor"| WORKER
+    WORKER <-->|"Atomic lock:<br/>bucket+object+generation"| FS
 
     subgraph Sandwich["Deterministic Sandwich Router"]
         direction TB
         ROUTE{"MIME Type?"}
-        DET["Automated e-Gate / NEXUS Lane\nClassic Deterministic Pre-Filter\n0 tokens | $0.00 | <5ms"]
-        AI["Multimodal Customs X-Ray\nGemini 3.5 Flash Lite (gemini-3.5-flash-lite)\nStrict Pydantic TriageReport Schema\not_write_policy=read_only + OTel Link"]
-        ROUTE -->|application/json| DET
-        ROUTE -->|image/png, image/jpeg, application/pdf| AI
+        DET["Automated e-Gate / NEXUS Lane<br/>Classic Deterministic Pre-Filter<br/>0 tokens • $0.00 • &lt;5ms"]
+        AI["Multimodal Customs X-Ray<br/>Gemini 3.5 Flash Lite (gemini-3.5-flash-lite)<br/>Strict Pydantic TriageReport Schema<br/>ot_write_policy=read_only + OTel Link"]
+        ROUTE -->|"application/json"| DET
+        ROUTE -->|"image/png, image/jpeg, application/pdf"| AI
     end
 
     WORKER --> ROUTE
-    DET --> GCS_OUT[("Cloud Storage\nprocessed/{asset_id}/*.triage.json")]
+    DET --> GCS_OUT[("Cloud Storage<br/>processed/{asset_id}/*.triage.json")]
     AI --> GCS_OUT
-    DET --> OUT_TOPIC[["Pub/Sub Topic\nscada-triage-completed\n(ordering_key=asset_id)"]]
+    DET --> OUT_TOPIC[["Pub/Sub Topic<br/>scada-triage-completed<br/>(ordering_key=asset_id)"]]
     AI --> OUT_TOPIC
 
-    WORKER_SUB -.->|Poison pill after 5 attempts| DLQ_TOPIC[["Dead-Letter Topic\nscada-artifacts-dlq"]]
+    WORKER_SUB -.->|"Poison pill after 5 attempts"| DLQ_TOPIC[["Dead-Letter Topic<br/>scada-artifacts-dlq"]]
     DLQ_TOPIC --> DLQ_HANDLER["DLQ Quarantine Handler"]
-    DLQ_HANDLER -->|Copy bad artifact| GCS_Q[("Cloud Storage\nquarantine/{asset_id}/{file}")]
-    DLQ_HANDLER -->|status=QUARANTINED| FS
+    DLQ_HANDLER -->|"Copy bad artifact"| GCS_Q[("Cloud Storage<br/>quarantine/{asset_id}/{file}")]
+    DLQ_HANDLER -->|"status=QUARANTINED"| FS
 ```
 
 ---
