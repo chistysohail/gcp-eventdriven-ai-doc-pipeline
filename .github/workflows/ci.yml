@@ -1,0 +1,51 @@
+name: CI - Event-Driven Multimodal AI Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  dotnet-tests:
+    name: .NET 10 Ingestion API (xUnit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore, Build & Test .NET 10 Minimal API
+        run: dotnet test tests/IngestionApi.Tests/IngestionApi.Tests.csproj --verbosity normal
+
+  python-tests-and-drills:
+    name: Python 3.12 Worker (pytest + 4-Drill Verifier)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pydantic pydantic-settings opentelemetry-api opentelemetry-sdk pytest
+      - name: Run pytest suite
+        run: pytest tests/python/ -v
+      - name: Run offline 4-drill verifier
+        run: python scripts/verify_pipeline_mock.py
+
+  terraform-validate:
+    name: Terraform Format & Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Terraform fmt check & validate
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate

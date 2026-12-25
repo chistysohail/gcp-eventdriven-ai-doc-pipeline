@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/db/venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/db/projects/gcp-eventdriven-ai-doc-pipeline
+configfile: pyproject.toml
+plugins: langsmith-0.16.9, anyio-4.16.0
+collecting ... collected 9 items
+
+tests/python/test_worker_pipeline.py::test_deterministic_json_prefilter_bypasses_gemini_at_zero_cost PASSED [ 11%]
+tests/python/test_worker_pipeline.py::test_multimodal_pydantic_schema_validation_and_otel_trace_link PASSED [ 22%]
+tests/python/test_worker_pipeline.py::test_secret_manager_loads_once_at_startup_and_caches_in_memory PASSED [ 33%]
+tests/python/test_worker_pipeline.py::test_firestore_idempotency_skips_duplicate_pubsub_delivery_at_zero_cost PASSED [ 44%]
+tests/python/test_worker_pipeline.py::test_transient_429_nacks_then_recovers_on_retry PASSED [ 55%]
+tests/python/test_worker_pipeline.py::test_poison_pill_routes_to_dlq_after_5_attempts_and_quarantines[incoming/PUMP-404/corrupt.pdf-application/pdf-NOT-A-REAL-PDF-False] PASSED [ 66%]
+tests/python/test_worker_pipeline.py::test_poison_pill_routes_to_dlq_after_5_attempts_and_quarantines[incoming/PUMP-405/malware.exe-application/x-msdownload-MZ\x90\x00-False] PASSED [ 77%]
+tests/python/test_worker_pipeline.py::test_poison_pill_routes_to_dlq_after_5_attempts_and_quarantines[incoming/PUMP-406/bad-schema.png-image/png-\x89PNG\r\n\x1a\n\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00-True] PASSED [ 88%]
+tests/python/test_worker_pipeline.py::test_finops_token_cost_math PASSED [100%]
+
+============================== 9 passed in 0.12s ===============================

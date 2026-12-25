@@ -1,0 +1,31 @@
+=== Starting .NET 10 Minimal API in mock mode on 127.0.0.1:5091 ===
+
+=== 1) GET /health ===
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Fri, 25 Dec 2026 03:35:16 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"status":"ok","service":"dotnet-ingestion-api","runtime":".NET 10","mode":"mock","ot_write_policy":"read_only","timestamp_utc":"2026-12-25T03:35:17.5235755+00:00"}
+
+=== 2) POST /api/v1/uploads/sign (valid PNG + W3C traceparent) ===
+{"job_id":"job-2382ffb3aefc4e94a6a7e3b1f0206825","asset_id":"PUMP-042","bucket":"project-05778878-b8ca-4804-b1f-scada-artifacts","object_name":"incoming/PUMP-042/thermal-bearing.png","upload_url":"https://storage.googleapis.com/project-05778878-b8ca-4804-b1f-scada-artifacts/incoming/PUMP-042/thermal-bearing.png?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=sa-dotnet-ingestion%40project-05778878-b8ca-4804-b1f.iam.gserviceaccount.com%2F20261225%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20261225T033517Z&X-Goog-Expires=300&X-Goog-SignedHeaders=content-type%3Bhost%3Bx-goog-content-length-range%3Bx-goog-meta-job-id%3Bx-goog-meta-traceparent&X-Goog-Signature=7d6b78e045e81aa33c4103d948d7b453bb894749ac2cd8e57281349f1c401a6c53fb95a9d383a12af616ce4f3fe7da98959462679c639236d51c040245041e643acd294aab89676887b98662be3f9d70f8bfbeeb314784121223c3d3d7b2b933f736c862f729794cc6e5a466c9bf360d77204965b83b0bdccd9857e0ed8505c21793e80a4284642eb095cbf84668deea1a62a0d6ce11e8f91328eac76121991f84402d724d109676caeefbb230715dda8b17d261b110c86b0f4986077d677233f44b4121689f34287293a466d7cc20526a154724be5051bd4ae66eb593ba7db7335a91627e18d2e7ad4c37ce1537d262ea9802c227eb5ff091019ac39b4ef6e1","method":"PUT","expires_in_seconds":300,"expires_at_utc":"2026-12-25T03:40:17.6043886+00:00","traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01","required_headers":{"Content-Type":"image/png","x-goog-content-length-range":"1,4096","x-goog-meta-job-id":"job-2382ffb3aefc4e94a6a7e3b1f0206825","x-goog-meta-traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"},"ot_write_policy":"read_only"}
+
+=== 3) GET /api/v1/jobs/job-2382ffb3aefc4e94a6a7e3b1f0206825 ===
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Fri, 25 Dec 2026 03:35:16 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"job_id":"job-2382ffb3aefc4e94a6a7e3b1f0206825","asset_id":"PUMP-042","bucket":"project-05778878-b8ca-4804-b1f-scada-artifacts","object_name":"incoming/PUMP-042/thermal-bearing.png","content_type":"image/png","status":"AWAITING_UPLOAD","processing_path":null,"traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01","ot_write_policy":"read_only","finops":{"model":null,"input_tokens":0,"output_tokens":0,"total_tokens":0,"finops_cost_usd":0,"latency_ms":0},"error_message":null,"created_at_utc":"2026-12-25T03:35:17.8405962+00:00","updated_at_utc":"2026-12-25T03:35:17.8405962+00:00"}
+
+=== 4) POST /api/v1/uploads/sign (rejected MIME guard -> 400) ===
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json
+Date: Fri, 25 Dec 2026 03:35:17 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Upload validation failed","status":400,"errors":{"content_type":["content_type must be one of: image/png, image/jpeg, application/pdf, application/json."]}}
